@@ -1,0 +1,30 @@
+\subsection{Random batches}
+\label{sec:random-group-results}
+We evaluate random batches of distinct addresses sampled uniformly.
+For $n\in\{6,7,8\}$, we test batch sizes $g=2^k$ for $k=1,\ldots,n-1$.
+And for $n = \{16, 20, 50\}$ we choose batch size $g=32,64,96,128$.
+For each \((n,g)\) configuration, we evaluate 100 randomly generated batches.
+Each method receives a one-second search budget per batch on one CPU core, with a 2\,GiB address-space limit per process. The corresponding results are presented in Fig.~\ref{fig:randombatch}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/random_batches_reduction_vs_group_size.pdf}}
+\caption{Mean control-count reduction $\bar\eta$ versus batch size $g$ for uniformly sampled random batches, comparing SATS(Merge), SATS(ABC), ABC, and EPOE.
+Panels (a)--(f) correspond to $n=6,7,8,16,20,50$ address qubits, respectively.
+For each $(n,g)$ configuration, all four methods use the same 100 batches of distinct addresses, with a one-second search budget per method per batch.
+The upper row uses a logarithmic horizontal scale (base 2), whereas the lower row uses a linear scale.}
+\label{fig:randombatch}
+\end{figure}
+
+Figures~{\ref{fig:randombatch}}(a)--(c) show that, for $n=6,7,8$, the mean reduction shows an overall upward trend with increasing batch size.
+As $g$ increases at fixed $n$, the sampled support occupies a larger fraction of the Boolean hypercube, providing more opportunities to simplify the cover even without address transformations. 
+SATS(Merge) performs strongly at smaller batch sizes. At larger batch size, SATS(ABC) and ABC give similar mean reductions and both outperform SATS(Merge).
+
+Figures~\ref{fig:randombatch}(d)--(f) exhibit a different trend for larger registers, where the sampled supports remain sparse.
+SATS(Merge) gives the largest mean reduction at every tested configuration, but its reduction decreases as $g$ grows.
+At $n=50$, the mean reduction of SATS(Merge) is $31.49\%$ at $g=32$ while SATS(ABC) gives only $2.25\%$. 
+ABC yields zero at $n=50$. EPOE instead yields negative mean reductions.
+
+For small $n$, the computational cost remains manageable, and the cost reduction generally increases with batch size. 
+However, for larger $n$, optimizing larger batches becomes more challenging, and conventional methods without address transformations yield little improvement. 
+In contrast, SATS(Merge) continues to achieve meaningful cost reductions under the same computational budget, demonstrating its effectiveness even with limited computational resources.

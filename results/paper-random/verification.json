@@ -1,0 +1,8 @@
+{
+  "complete": true,
+  "source": "current_algorithm",
+  "certificates": 12000,
+  "circuit_audit": true,
+  "conditions": 120,
+  "budget_seconds": 1
+}

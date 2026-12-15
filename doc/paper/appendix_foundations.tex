@@ -1,0 +1,98 @@
+% \clearpage
+\section{Appendix}
+
+\subsection{Exact phase implementation}\label{app:correctness}
+
+For Boolean indicators $a,b$, the identity $a\oplus b=a+b-2ab$ gives
+\begin{equation}\label{eq:appendix-xor-phase}
+ e^{\mathrm i\theta(a\oplus b)}
+ =e^{\mathrm i\theta a}e^{\mathrm i\theta b}e^{-2\mathrm i\theta ab}.
+\end{equation}
+Thus independently phasing overlapping ESOP terms generally differs from
+phasing their XOR. 
+Therefore we use a uniform clean-ancilla construction to build the indicator on the ancilla.
+For each term $Q$ in the ESOP, its indicator $\chi_Q(q)$ is computed into an ancilla initialized to $\ket0$ by an MCX gate. The cube indicators are accumulated sequentially modulo two. Then the phase operation is applied to the ancilla. At the end the compute operations are reversed to restore the ancilla to $\ket0$.
+
+For example, consider the ESOP identity
+\begin{equation}
+q_1q_2q_3\oplus\bar q_1\bar q_2\bar q_3
+=q_1q_2\oplus\bar q_1\bar q_3\oplus q_2\bar q_3
+\end{equation}
+The right-hand side contains overlapping cubes. At $q=110$, the first and third terms are one and the second is zero, so the indicator vanishes.
+Independent phase gates would instead produce $e^{2\mathrm{i}\theta}$, which is generally incorrect.
+Figure~\ref{fig:joint} illustrates this example using the clean-ancilla construction of Sec.~\ref{sec:cost}.
+
+\begin{figure}[h]
+    \includegraphics[width=\linewidth]{figures/figure4.pdf}
+    \caption{\label{fig:joint} 
+    Exact phase implementation for an overlapping ESOP cover.
+    (a) Subcube representation of the ESOP identity $q_1q_2q_3\oplus\bar q_1\bar q_2\bar q_3=q_1q_2\oplus\bar q_1\bar q_3\oplus q_2\bar q_3$.
+    (b) Computing the parity of the three cube indicators into a clean ancilla, applying the phase, and reversing the computation.
+    }
+\end{figure}
+
+\subsection{SATS: algorithmic details}\label{app:alg}\label{app:scalable-abc}\label{app:transform-abc}
+This appendix gives the details of the search of Sec.~\ref{sec:sats}, which approximately solves Eq.~\eqref{eq:objective}, i.e., minimizes $c_\tau+c_{\mathcal Q}$ over transformation sequences $\tau$ and ESOP covers $\mathcal Q$ of the transformed support. SATS explores transformations of the explicit address support using a bounded priority queue.
+
+\paragraph{State and cover construction.}
+A state is $(S,\tau,\mathcal Q)$, where $S=\pi_\tau(A)$ is the transformed support, $\tau$ is the ordered gate sequence. 
+$\mathcal Q=\operatorname{Cover}(S)$ is an exact ESOP cover of $S$. For SATS(Merge), $\operatorname{Cover}(S)=\operatorname{Merge}(S)$ is a disjoint cube cover. 
+Starting from the minterms of $S$, the merge procedure visits each coordinate once in a fixed order. 
+Cubes that agree except for opposite literals on that coordinate merge by freeing it. 
+SATS(ABC) runs ABC's \texttt{\&exorcism} on the minterm representation of $S$.
+
+
+Let $c=c_\tau$ and $h=c_{\mathcal Q}$ be the transformation and cover costs. 
+States are ordered by $c+wh$, with $w\geq0$, while complete circuits are compared by $c+h$.
+
+\begin{algorithm}[!t]
+\caption{SATS and SATS+ABC: bounded search over address transformations}
+\label{alg:weighted-esop-search}
+\begin{algorithmic}[1]
+\Require Support $A$; limits $K,B,W,C_{\mathrm{cache}}$; weight $w$; seed; deadline
+\State $\mathcal Q_0\gets\operatorname{Cover}(A)$; $h_0\gets H(\mathcal Q_0)$
+\State $I\gets(h_0,0,A,(),\mathcal Q_0)$; save $I$
+\Statex \Comment{$I$: (total cost, transformation cost, support, gate sequence, cover)}
+\State $\mathcal H\gets[(wh_0,I)]$; $V\gets\{A\mapsto0\}$; $k\gets0$
+\While{$\mathcal H\ne\varnothing$, $k<K$, and time remains}
+  \State Pop the lowest-priority record $(\_,c,S,\tau,\mathcal Q)$ \Comment{$c$: cost of $\tau$ and $\tau^{-1}$}
+  \If{$c>V(S)$ or $c\geq I.\mathrm{cost}$} \Comment{$V(S)$: lowest cached $c$ for $S$; $+\infty$ if absent}
+    \State \textbf{continue}
+  \EndIf
+  \State $k\gets k+1$
+  \For{at most $B$ proposed macros $\mu$, while time remains}
+    \State $c'\gets c+2\sum_{T\in\mu}|T|$
+    \If{$c'\geq I.\mathrm{cost}$}
+      \State \textbf{continue}
+    \EndIf
+    \State $S'\gets\pi_\mu(S)$
+    \If{$c'\geq V(S')$}
+      \State \textbf{continue}
+    \EndIf
+    \State Set $V(S')\gets c'$; keep at most $C_{\mathrm{cache}}$ most recently updated entries
+    \State $\mathcal Q'\gets\operatorname{Cover}(S')$; $h'\gets H(\mathcal Q')$
+    \State $J\gets(c'+h',c',S',\tau\mathbin{\|}\mu,\mathcal Q')$
+    \If{$c'+h'<I.\mathrm{cost}$}
+      \State $I\gets J$; save its gates, cover, and cost
+    \EndIf
+    \State Push $J$ into $\mathcal H$ with priority $c'+wh'$
+    \If{$|\mathcal H|>2W$}
+      \State Keep the $W$ lowest-priority entries
+    \EndIf
+  \EndFor
+  \State Keep the $W$ lowest-priority entries in $\mathcal H$
+\EndWhile
+\State \Return $I$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:weighted-esop-search} expands at most $K$ states and retains at most $W$ queue entries after each expansion. In both variants, the cache $V(S)$ records the lowest transformation cost for each currently cached support, with missing entries treated as $+\infty$. 
+A newly generated state is rejected when its cost is at least the cached value; a queued state is skipped as stale only when a cheaper visit has superseded it.
+Runs are restarted with new random seeds until the time budget is exhausted, and the best verified circuit over all runs is returned. 
+
+
+The search parameters are:
+\[
+ (K,B,W,w,C_{\mathrm{cache}})=(512,64,24,1.5,4096).
+\]
+Here, $K$ is the state-expansion limit per run, $B$ the candidate limit per expansion, $W$ the maximum queue size retained after each expansion, $w$ the cover-cost weight in $c+wh$, and $C_{\mathrm{cache}}$ the maximum number of support entries in each cache. 

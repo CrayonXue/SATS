@@ -1,0 +1,421 @@
+\documentclass[a4paper,onecolumn,11pt,unpublished]{quantumarticle}
+\pdfoutput=1
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{needspace} % Keep related text and displays together.
+\usepackage{placeins} % Keep each results figure with its experiment.
+\usepackage{braket}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+% Preserve the body layout while using a neutral preprint title block.
+\makeatletter
+\newcommand{\preprintaffiliation}[1]{%
+  \noindent\textsuperscript{\csuse{affiliation#1number}}\csuse{#1}\par
+}
+\renewcommand{\@maketitle}{%
+  \null
+  \begingroup
+    \normalfont\rmfamily\color{black}\centering
+    {\LARGE\@title\par}%
+    \ifnum\value{@authorcounter}>0
+      \vskip 1.5em
+      {\@printauthors\par}%
+      \vskip 0.5em
+      {\footnotesize\forlistcsloop{\preprintaffiliation}{affiliations}\par}%
+    \fi
+    \ifdefempty{\@date}{}{\vskip 1em{\small\@date\par}}%
+  \endgroup
+  \vskip 1.5em
+  \hypersetup{pdftitle={\@title},pdfauthor={\@authorsonly}}%
+}
+\makeatother
+\usepackage{tikz}
+\usepackage{caption}
+\captionsetup[figure]{font={normalfont,small},labelfont=normalfont,textfont=normalfont}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{array}
+\usepackage[dvipsnames]{xcolor}
+\algrenewcommand{\algorithmiccomment}[1]{\hfill\textcolor{black!60}{$\triangleright$ #1}}
+\usepackage[normalem]{ulem}
+\providecommand{\auditadd}[1]{\textcolor{RoyalBlue}{#1}}
+\providecommand{\auditdel}[1]{\textcolor{BrickRed}{\sout{#1}}}
+\providecommand{\auditreplace}[2]{\auditdel{#1}\space\auditadd{#2}}
+\providecommand{\auditcell}[2]{\shortstack[r]{\auditdel{#1}\\\auditadd{#2}}}
+\pdfstringdefDisableCommands{%
+  \def\auditadd#1{#1}%
+  \def\auditdel#1{}%
+  \def\auditreplace#1#2{#2}%
+}
+
+\newtheorem{theorem}{Theorem}
+
+\csdef{pic@overall}{1}
+\csdef{pic@qos}{2}
+\csdef{pic@example}{3}
+\csdef{pic@phase}{4}
+
+\newcommand{\namedpic}[3][]{%
+  \ifcsdef{pic@#2}{%
+    \includegraphics[page=\csuse{pic@#2}, #1]{#3}%
+  }{%
+    \textbf{[Figure "#2" Not Defined!]}%
+  }%
+}
+
+\newcommand{\cx}[1]{\textcolor{red}{#1}}
+
+\begin{document}
+\emergencystretch=3em
+
+\author{Xue Chen}
+\email{chenx22@mails.tsinghua.edu.cn}
+\affiliation{Institute for Advanced Study, Tsinghua University, Beijing 100084, China}
+\affiliation{Beijing Key Laboratory of Cold Atom Quantum Computation, Tsinghua University, Beijing 100084, China}
+
+\author{Yadong Wu}
+\affiliation{College of Physics, Sichuan University, Chengdu 610065, China}
+
+\author{Juan Yao}
+\email{juanyao.physics@gmail.com}
+\affiliation{Qosmos Technology (Beijing) Co., Ltd, Beijing 100176, China}
+\affiliation{Beijing Key Laboratory of Cold Atom Quantum Computation, Tsinghua University, Beijing 100084, China}
+\affiliation{Intelligent Quantum Inception Co., Ltd, Beijing 100083, China}
+
+\title{Circuit Optimization for Quantum Oracle Sketching via Address Transformations and ESOP Synthesis}
+\maketitle
+
+\begin{abstract}
+Quantum oracle sketching (QOS) enables the construction of approximate quantum oracles from a stream of classical samples without storing the full dataset. However, its direct circuit implementation applies a multi-controlled phase gate for each sample, leading to substantial overhead. We reduce the total control count of QOS circuits by compiling the phase updates in batches.
+By representing the control conditions within each batch as a Boolean indicator function of the addresses, we jointly search over reversible address transformations and exclusive-or sum-of-products (ESOP) representations of the transformed indicator.
+Numerical benchmarks on random generated batches for circuits with 16 qubits show that our method reduces the control count by $41.56\%$ whereas ESOP minimization without address transformations achieve at most $15.51\%$.
+A simulated 50-qubit QOS experiment with streaming data demonstrates a mean control-count reduction of $32.84\%$.
+The proposed approach also extends to quantum circuits that apply the same unitary multiple times on the target register conditioned on a specified set of addresses.
+\end{abstract}
+
+\section{Introduction}
+Efficient access to classical data is essential for many quantum algorithms, particularly those designed for large-scale data processing. Quantum random-access memory (QRAM) provides a mechanism for coherently accessing stored classical data using quantum superpositions of addresses \cite{PhysRevLett.100.160501,giovannetti_architectures_2008}. Various QRAM architectures and circuit-based implementations have been proposed to improve query efficiency and reduce resource overhead. 
+However, implementing QRAM fault tolerantly at scale remains space inefficient ~\cite{Jaques2025qramsurveycritique}. 
+
+Quantum oracle sketching (QOS), introduced by Zhao et al.~\cite{zhaoExponential2026}, offers a method to circumvent QRAM: it implements approximate oracle queries directly from a stream of sampled classical data.
+Each sample is processed upon arrival and then discarded, eliminating the need to store the full dataset. 
+This makes QOS a promising approach to memory-efficient quantum oracle construction for large-scale classical datasets.
+However, a low memory footprint does not imply a low gate complexity. In the phase-oracle construction on an $n$-qubit register, each incoming sample specifies a multi-controlled phase gate. A total of $M=\mathcal{O}(2^n/\epsilon)$ independent samples suffice for the sample-averaged channel to approximate the ideal oracle channel within diamond-norm error $\epsilon$~\cite{zhaoExponential2026}.
+A direct sample-by-sample implementation therefore applies up to $M$ multi-controlled phase gates, each acting on all $n$ address qubits. This large number of multi-controlled phase gates, together with the cost of decomposing them into elementary operations, leads to a substantial implementation overhead and motivates circuit-level optimization of QOS.
+
+To simplify circuits of QOS, Markidis studies offline compilation of sample blocks, including exact phase fusion of repeated updates to the same address \cite{markidis2026practicalconsiderationsprocessingmassive}. 
+Existing synthesis methods offer several ways to simplify controlled operations and diagonal circuits ~\cite{Maslov_2003,8blx-nfcr,welchEfficient2014a, Huang_2024, amyCnotPhase2018}.
+One approach represents Boolean control conditions as exclusive-or sums of products (ESOPs) and simplifies the resulting covers ~\cite{inproceedings,277608,Mishchenko2001,riener2018exactsynthesisesopforms, 8758744, 10.1145/2629543,yangMinimization2026a}.
+Tran et al.\ further introduce EXOR-sums of products of EXOR-sums (EPOE) ~\cite{tran_improved_2016}.
+Kimura and Takita combine database reordering with ESOP minimization under a freely permutable address assignment \cite{kimura2026databasereorderingcompactgrover}.
+Here we ask whether updates to distinct addresses can share controls while preserving the phase assigned to every address.
+
+We buffer positive updates into batches of distinct addresses and represent each batch by its Boolean indicator function.
+Every ESOP representation of this indicator function corresponds to an equivalent quantum circuit but usually with different total control counts. 
+Roughly speaking, the control count of the ESOP implementation is proportional to the total number of literals across all product terms.
+However, a batch of randomly sampled addresses with limited size often lack structures that facilitate ESOP simplification, causing this method alone gains little. 
+To overcome this limitation, we use multi-controlled NOT (MCX) gates to implement reversible address transformations that can yield an ESOP cover with fewer literals in total for the transformed indicator function.
+We jointly optimize the address transformations and ESOP coverings while preserving the original unitary (Fig.~\ref{fig:overall}).
+
+\begin{figure}[h]
+    \includegraphics[width=\linewidth]{figures/figure1.pdf}
+    \caption{\label{fig:overall} Circuit optimization through reversible address transformations and ESOP simplification. The circuit acts on an $n$-qubit address register and an $s$-qubit target register.
+    For the QOS phase oracle, the target register is empty ($s=0$), and the controlled operation is the scalar phase $U=e^{\mathrm{i}\theta}$.
+    The specific transformations and merging patterns shown are schematic examples intended to illustrate the optimization principle.
+    (a) Each operation applies the same unitary $U$ conditioned on a distinct address.
+    (b) A reversible address transformation $V$ modifies the control conditions in (a): the orange-highlighted control changes from filled to open, while the blue-highlighted control changes from open to filled. The first two conditions then differ only at the position highlighted in green, and the last two differ only at the position highlighted in purple.
+    (c) ESOP simplification merges each pair into a single condition, eliminating the differing control and reducing the total control count while preserving the original unitary.
+    }
+\end{figure}
+
+
+
+The remainder of the paper is organized as follows.
+\begin{itemize}
+ \item \textbf{QOS review and batch formulation.} We review the QOS phase-oracle construction and show how to group phase updates at distinct addresses into batches for joint compilation (Sec.~\ref{sec:problem}).
+ \item \textbf{Jointly optimization of address transformations and ESOP covers.} We formulate the joint selection of address transformations and ESOP cover as an optimization problem that minimizes the total number of controls(Secs.~\ref{sec:transformation} and~\ref{sec:cost}).
+ \item  \textbf{Support-guided search.} We introduce support-guided address-transformation search (SATS), which generates candidate transformations from pairwise address differences and evaluates each candidate by constructing an ESOP cover of the transformed support (Sec.~\ref{sec:sats}).
+ \item \textbf{Control-count reductions.} For uniformly sampled batches with $16$ qubits, SATS achieves a mean control-count reduction of $41.56\%$, outperforming the baselines without address transformations. 
+ A streaming compilation experiment with 50 address qubits achieves a mean reduction of $32.84\%$ at the best tested batch size (Sec.~\ref{sec:results}).
+\end{itemize}
+
+
+\section{Batched quantum oracle sketching}
+\label{sec:problem}
+We study the Boolean phase oracle construction of QOS under independent uniform address sampling whereas the constructions of other oracles appearing in QOS can be generalized straightforwardly.
+For an unknown Boolean function $f:\{0,1\}^n\to\{0,1\}$, the target phase oracle is
+\begin{equation}
+ O_f=\sum_{x\in\{0,1\}^n}(-1)^{f(x)}\ket{x}\bra{x}.
+\end{equation}
+QOS approximates $O_f$ from a stream of labeled samples $\{(x_i,y_i)\}_{i=1}^M$ where $y_i=f(x_i)$, as illustrated in Fig.~\ref{fig:qos}. With $M=\mathcal{O}(2^n/\epsilon)$ samples, the resulting channel approximates the ideal oracle channel within diamond-norm error $\epsilon$~\cite{zhaoExponential2026}.
+
+Upon receiving a sample $(x_i,y_i)$, QOS applies a multi-controlled phase (MCP) gate $S_i$
+\begin{equation}\label{eq:mcp}
+ S_i=\exp\!\left(\mathrm{i}\theta y_i\ket{x_i}\bra{x_i}\right),
+ \qquad \theta=\frac{N\pi}{M},
+\end{equation}
+conditioned on the sampled address $x_i$, with the phase determined by the label $y_i$. 
+Then this sample is discarded.
+A sample with $y_i=0$ gives $S_i=I$ and can be ignored. A sample with positive label $y_i=1$ gives a MCP with phase $\theta$. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{figures/figure2.pdf}
+    \caption{\label{fig:qos} Quantum oracle sketching.
+    Labeled samples $(x_i,y_i)$ arrive sequentially. Positive samples contribute phase updates, whereas zero-labeled samples contribute the identity so can be skipped. 
+    Positive updates are organized into batches of distinct addresses. }
+\end{figure}
+
+Instead of applying each $S_i$ separately, we buffer samples into batches.
+Batching affords us more flexibility for optimization.
+Since all positive labeled samples share the same phase $\theta$, we can use an address set $A \subseteq \{0,1\}^n$ with size $g$ to denote a batch of phase updates.
+The unitary represented by the batch is 
+\begin{equation}\label{eq:batch-unitary}
+  D_A(\theta)=\prod_{a\in A}e^{\mathrm{i}\theta\ket a\bra a}
+  = e^{\mathrm{i}\theta \Pi_A},
+  \qquad 
+  \Pi_A = \sum_{a \in A} \ket{a}\bra{a}.
+\end{equation}
+
+To accommodate our method, we require the addresses within each batch to be distinct. This can be assumed without loss of generality, as MCP gates commute with each other.
+The task studied in this paper is therefore:
+\begin{quote}
+\emph{Given a batch $A$, find a circuit that implements $D_A(\theta)$ exactly with as few quantum cost as possible.}
+\end{quote}
+
+\section{Method}
+Our method jointly optimizes the address transformation and the ESOP representation of the phase updates within each batch (Fig.~\ref{fig:overall}). 
+We first explain ESOP representation and address transformation in detail and then introduce our algorithm.
+
+
+\label{sec:method}
+\subsection{Indicator function and ESOP}
+\label{sec:implementation}
+The effect of $D_A(\theta)$ acting on computational basis $\ket{q}$ can be written as 
+$
+D_A(\theta)\ket q=e^{\mathrm{i}\theta\chi_A(q)}\ket q,
+$
+where the indicator function $\chi_A(q)$ returns $1$ if $q \in A$ else $0$.
+$A$ is called the support of $\chi_A$.
+The indicator function is defined as
+\begin{equation}\label{eq:indicator}
+ \chi_A(q)=\bigoplus_{a\in A}\prod_{j=1}^n\ell_{a_j}(q_j),
+ \qquad \ell_b(q_j)=\begin{cases}q_j,&b=1,\\ \bar q_j,&b=0.\end{cases}
+\end{equation}
+Here the address $q=(q_1,\ldots,q_n)$ is labeled by the bit string and $\bar q_j=1-q_j$. $\oplus$ denotes addition modulo two, also known as exclusive-or (XOR), and products are Boolean ANDs. 
+The factors $\ell_b(q_j)$ are called \emph{literals}, a product of literals is a \emph{term}, and an XOR of terms is an \emph{exclusive-or sum of products} (ESOP). 
+
+A \emph{cube} is the support of a term.
+It is the subset of a hypercube $Q_n$ specified by a fixed coordinate set $J\subseteq\{1,\ldots,n\}$ and a polarity assignment $p\in\{0,1\}^{|J|}$,
+\begin{equation}
+ Q(J,p)=\{q\in\{0,1\}^n:q_j=p_j\text{ for all }j\in J\}.
+\end{equation}
+It contains $2^{n-|J|}$ addresses. 
+For example, for $n=3$ the term $q_1\bar q_3$ corresponds to the one-dimensional cube $\{100,110\}$ with $J = \{1,3\}, p = 10$. We use the words cube and term interchangeably.
+
+An \emph{ESOP cover} of a support $S\subseteq\{0,1\}^n$ is a set $\mathcal Q$ of cubes such that
+\begin{equation}
+ \chi_S(q) = \bigoplus_{Q\in\mathcal Q}\chi_Q(q), \quad \forall q\in\{0,1\}^n.
+\end{equation}
+Since $x\oplus x=0$ and $x\oplus\bar x=1$, we can exploit these identities to minimize ESOP. Specifically, two identical cubes cancel, and two cubes that differ in exactly one literal (one complemented) merge into a single cube with one fewer literal. For example, $q_1q_2\oplus q_1\bar q_2=q_1$. 
+Fewer cubes and shorter literals per cube give a cheaper circuit.
+
+Our objective is to minimize the number of literals in total. 
+However, randomly sampled addresses are unlikely to exhibit the local adjacency patterns required for effective cube merging in a high-dimensional Boolean hypercube. 
+We therefore first permute the address space reversibly so that the transformed support has a cheaper cover.
+
+\subsection{Reversible address transformations}
+\label{sec:transformation}
+For a cube $Q=Q(J,b)$ and a coordinate $i\notin J$, define the address permutation that flips $i$th bit of $q$ as
+\begin{equation}\label{eq:trans}
+    T_{Q,i}(q)=
+    \begin{cases}
+    q\oplus_b e_i,&q\in Q,\\q,&q\notin Q.\end{cases}
+\end{equation}
+Here \(e_i\) is the address whose bit string only has a single $1$ at coordinate \(i\); $ \oplus_b$ means bitwise XOR.
+On quantum system we need a unitary to realize this permutation $ V_{Q,i}\ket q=\ket{T_{Q,i}(q)}$ and it turns out to be a MCX gate. 
+The control condition of this MCX gate is specified by polarities $p$ of fixed coordinate set $J$ and target on $i$th qubit.
+For example when $|J|=1$ this is a CNOT.
+Since MCX is self-inverse, we have $V_{Q,i} = V_{Q,i}^{\dagger}$.
+
+Apply the permutation Eq.~\ref{eq:trans} on the address set $A$ we get
+\begin{equation}
+ A'=T_{Q,i}(A)=\{T_{Q,i}(a):a\in A\}.
+\end{equation}
+The MCX can transform the projector $\Pi_A$ in Eq.~\ref{eq:batch-unitary} into
+\begin{equation}
+    \Pi_{A'} = V_{Q,i} \Pi_A V_{Q,i}^{\dagger}.
+\end{equation}
+Therefore the unitary $D_A(\theta)$ can be written as 
+\begin{equation}
+ D_A(\theta)
+ = V_{Q,i}^{\dagger} V_{Q,i} \,D_A(\theta) V_{Q,i}^{\dagger} V_{Q,i}
+ = V_{Q,i}^{\dagger} \,D_{T_{Q,i}(A)}(\theta)  V_{Q,i}.
+\end{equation}
+
+More generally, for a sequence of transformation $\tau=(T_1,\ldots,T_r)$
+with corresponding gates $V_1,\ldots,V_r$, define
+$\pi_\tau=T_r\circ\cdots\circ T_1$ and
+$V_\tau=V_r\cdots V_1$. Then
+\begin{equation}\label{eq:conjugation}
+ D_A(\theta)
+ =V_\tau^{\dagger}D_{A'}(\theta)V_\tau,  \qquad A'=\pi_\tau(A).
+\end{equation}
+Thus we achieve address transformation $A \rightarrow \pi_{\tau}(A)$ using MCX gates.
+Our goal is to find a sequence of transformation $\pi_{\tau}$ with affordable cost such that the ESOP cover $\mathcal{Q}$ of the transformed support $A' $ includes fewer cubes and shorter literals per cube.
+
+\subsection{Cost model}
+\label{sec:cost}
+We quantify the circuit cost by the total number of control qubits across all multi-controlled gates. The total cost comprises two components: the cost of implementing the reversible address transformations and that of the ESOP cover.
+
+The address transformations are implemented entirely using MCX gates. 
+The number of controls of the MCX gate associated with the \(t\)-th transformation $T_t = T_{Q(J_t,p_t),i_t}$ equals to the length of the literals $|J_t|$.
+Therefore, the total cost of the address transformation component is given by
+\begin{equation}
+    c_\tau=2\sum_{t=1}^r|J_t|,
+\end{equation}
+where the factor of $2$ accounts for $V_{\tau}$ and $V_{\tau}^{\dagger}$.
+
+For consistency, we implement the phase operation using one clean ancilla.
+Specifically, we first compute the Boolean indicator function of the ESOP cover using MCX gates, with the result stored in the ancilla. 
+A phase gate $P(\theta)=\operatorname{diag}(1,e^{\mathrm{i}\theta})$ is then applied to the ancilla, followed by the uncomputation to restore the ancilla to \(\ket{0}\).
+There is an example in Appendix~\ref{app:correctness}.
+This construction is exact for any ESOP cover. 
+The cover part therefore costs
+\begin{equation}\label{eq:cover-cost}
+ c_{\mathcal Q}=2\sum_{Q\in\mathcal Q}|J_Q|,
+\end{equation}
+where the factor of 2 accounts for computation and uncomputation. 
+The total cost is $C(\tau,\mathcal{Q}) = c_{\tau} + c_{\mathcal{Q}}$.
+
+To benchmark our optimization results, we consider a baseline as the cost of the circuit without optimization for a batch A.
+It has the cost
+\begin{equation}\label{eq:original-cost}
+ C_0 = 2n|A|,
+\end{equation}
+corresponding to no address transformation and the most straightforward ESOP cover (Eq.~\ref{eq:indicator}) of original address set. 
+
+A transformation is beneficial only if the reduction of the cover cost exceeds its own cost.
+
+\subsection{Support-guided address-transformation search (SATS)}
+\label{sec:sats}
+The preceding subsections described our main idea and explained how its individual components work.
+We use these ingredients to design a search heuristic, SATS, whose main idea is to look for transformations that make pairs of sampled addresses differ in only one bit, allowing each such pair to be represented by a single product term.
+
+Given a batch $A$, the optimization problem is
+\begin{equation}\label{eq:objective}
+ \min_{\tau,\ \mathcal Q}\ C(\tau,\mathcal Q)
+ \quad\text{subject to}\quad \mathcal Q \text{ is an ESOP cover of }\pi_\tau(A).
+\end{equation}
+There are $n3^{n-1}$ candidate transformations $T_{Q,i}$ in total, and minimum-ESOP synthesis is itself computationally hard. 
+Exact optimization is therefore infeasible for the register sizes of interest. 
+Support-guided address-transformation search (SATS) is a heuristic best-first search over transformation sequences. It is \emph{support-guided}: candidate transformations are derived from the explicit support, so each step takes time polynomial in $n$ and $|A|$ instead of exponential.
+
+\paragraph{Generating candidate transformations}
+The key support-guided move aims to align pairs of addresses. 
+For the support $S$, let $a,b\in S$ differ in the coordinate set $D=\{j:a_j\neq b_j\}$, with $|D|\geq2$. 
+The differing coordinates in \(D\) guide the construction of CNOT gates to align the two addresses.
+Choose a coordinate $k\in D$ and apply $|D|-1$ CNOTs controlled on $q_k=1$ and targeting each $j\in D\setminus\{k\}$. 
+These CNOT gates flip the bits in \(D\setminus\{k\}\) of the address with \(q_k=1\), so that the transformed addresses \(a\) and \(b\) differ only in coordinate \(k\) and can be merged into a cube with $n-1$ literals.  
+The same CNOT sequence aligns \emph{every} pair in $S$ whose bitwise difference given by $D$. 
+Difference patterns shared by multiple address pairs in \(S\) can yield greater gains from a single transformation. However, the same CNOT gates may disrupt existing adjacency relationships among other addresses, so the net benefit of each transformation must be evaluated.
+
+Fig.~\ref{fig:better_example} illustrates a simple example of circuit simplification through pairwise address alignment. Consider two addresses \(a=000\) and \(b=111\), with \(D=\{1,2,3\}\). We choose \(k=2\) and apply two CNOT gates controlled on \(q_2\), targeting \(q_1\) and \(q_3\), respectively.
+These gates transform the addresses into \(000\) and \(010\), respectively, allowing them to be merged into a single cube with two literals.
+
+
+\begin{figure}[ht]
+    \includegraphics[width=\linewidth]{figures/figure3.pdf}
+    \caption{\label{fig:better_example}
+    Optimization through reversible address transformations.
+    (a) The original quantum circuit with phase updates for $A=\{000,111\}$.
+    (b) Optimized circuit.
+    (c-g) Address transformation and restoration on the Boolean hypercube.
+    Red vertices mark the selected addresses. 
+    $T_1$ (green) flips $q_1$ and $T_2$ (purple) flips $q_3$, both conditioned on $q_2=1$, while (e) shows the transformed support $A'$. }
+\end{figure}
+
+To enhance the diversity of candidate moves and encourage broader exploration of the search space, SATS employs three complementary move-generation strategies. 
+(1) \emph{Pairwise alignment} exploits the structure of the support to guide transformations toward aligning pairs of addresses. 
+(2) \emph{Guarded alignment} limits the effects of alignment operations on other addresses by introducing an additional control on a coordinate where the aligned pair agrees. 
+(3) \emph{Random CNOT moves} further diversify the candidate pool by exploring transformations that are not directly suggested by pairwise differences.
+
+\paragraph{Evaluating and exploring candidates}
+We need to minimize the ESOP cover of the transformed support $S$. 
+To this end, we consider two minimization strategies. 
+The fast one denoted by $\operatorname{Merge}(S)$ merges pairs of cubes that differ only one literal (one complemented).
+The result is computed with $O(n|S|)$ operations but not necessarily a minimum ESOP. 
+The second strategy employs the EXORCISM ESOP minimizer implemented in ABC~\cite{Mishchenko2001,BraytonMishchenko2010ABC}. More expensive cover evaluations can improve individual covers, but do not necessarily improve the final circuit under a fixed search budget.
+
+Based on the cost model, our SATS is a search algorithm that jointly optimize reversible address transformations and ESOP representations through a bounded best-first search. 
+For ESOP minimization it either use Merge or ABC. 
+It returns the best solution found within the prescribed search budget.
+In the following section, we evaluate the circuit cost reductions achieved by the proposed method and compare the performance with other minimization method.
+The pseudocode is given in Appendix~\ref{app:alg}. 
+
+\section{Results}
+\label{sec:results}
+We evaluate the proposed optimization methods in two settings. 
+First, we compare our methods with the existing methods on uniformly sampled random batches for $n\in\{6,7,8,16,20,50\}$. 
+This experiment examines how register size and batch size affect the benefit of address transformations and the choice of cover optimizer. 
+Second, we evaluates the optimization performance within the simulated QOS workflow.
+We apply our method to streamed samples from random balanced Boolean functions on 50 qubits with various batch size.
+
+\subsection{Experimental setup}
+\label{sec:setup}
+We evaluate circuit cost using the total control count $C(\tau,\mathcal Q)$ as stated in Sec.~\ref{sec:cost}.
+For a batch $A$, we quantify the optimization performance with the control-count reduction defined as 
+\begin{equation}\label{eq:control-ratio}
+ \eta = 1-\frac{C(\tau,\mathcal Q)}{2n|A|}.
+\end{equation}
+A larger $\eta$ indicates a greater reduction in circuit cost, with $\eta=0$ corresponding to no improvement over the reference circuit. 
+We report the mean control-count reduction $\bar{\eta}$ across all evaluated circuits.
+
+We evaluate four methods to investigate the benefits of combining address transformations with ESOP minimization, compared with minimization alone:
+\begin{itemize}
+ \item \textbf{SATS(Merge)}: SATS with every support evaluated by $\operatorname{Merge}$.
+ \item \textbf{SATS(ABC)}: SATS with every support evaluated by ABC.
+ \item \textbf{ABC}: We apply the EXORCISM ESOP minimizer in ABC directly, without address transformations~\cite{Mishchenko2001,BraytonMishchenko2010ABC}. This baseline evaluates the effectiveness of ESOP minimization alone.
+ \item \textbf{EPOE}: We implement the EPOEM-2 factorization method proposed by Tran et al.~\cite{tran_improved_2016}, which decomposes the indicator function into an XOR of products of parity (EXOR-sum) factors. 
+\end{itemize}
+To ensure a fair comparison, we allocate the same time budget to each search process. If a search terminates early, it is restarted to utilize the remaining time budget.
+
+\input{paper/results_random}
+\FloatBarrier
+\input{paper/results_streaming}
+\FloatBarrier
+
+\section{Conclusion}
+We introduced SATS to reduce the control count of quantum oracle sketching (QOS) circuits.
+SATS compiles phase updates in batches, jointly selecting reversible address transformations and an ESOP cover of the transformed addresses in each batch.
+This optimization takes place between QOS sample generation and elementary-gate decomposition.
+For each fixed sample stream, the compiled circuit implements the same unitary as the original sequence of updates and therefore preserves the sampling error of QOS.
+With a fixed batch size and bounded search queues and caches, the optimizer's memory usage is independent of the stream length.
+
+Our experiments highlight three factors that affect control-count reduction.
+First, address transformations were particularly effective for sparse batches.
+On random batches with $n=50$ and $g=32$, SATS reduced the control count by $31.49\%$ on average, while ABC and EPOE achieved no reduction on the same batches without address transformations.
+Second, on the sparse batches tested, SATS achieved larger mean reductions with the faster Merge evaluator than with ABC under the same search budget.
+These results support the use of the inexpensive evaluator under tight search budgets.
+Third, batch size affected the savings achieved under a given computational budget.
+In the 50-qubit streaming experiment, where total search budgets per stream were approximately equal across batch sizes, $g=64$ yielded the largest mean control-count reduction ($32.84\%$).
+
+Future work could improve the efficiency of the classical search and extend the method beyond phase oracles to circuits that apply a fixed unitary $U$ to selected addresses.
+
+\section*{Code availability}
+The SATS implementation and numerical results are available at \url{https://github.com/CrayonXue/SATS}. The SATS code is released under the MIT License.
+
+\section*{Acknowledgments}
+We thank Professor Hui Zhai for helpful discussions.
+We thank the developers of Berkeley ABC for making their logic synthesis software available. We used its EXORCISM implementation both as a standalone baseline and as an ESOP minimizer within SATS.
+Y.W. acknowledges support from the NSFC under Grant No. 12504309, the Sichuan Science and Technology Program under Grant No. 2026NSFSC0809, and the Shanghai Committee of Science and Technology under Grant No. 25LZ2600800.
+\input{paper/appendix_foundations}
+
+\newpage
+\bibliographystyle{unsrt}
+\bibliography{paper/ref.bib}
+
+\end{document}

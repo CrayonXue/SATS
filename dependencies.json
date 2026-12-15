@@ -1,0 +1,10 @@
+{
+  "abc": {
+    "repository": "https://github.com/berkeley-abc/abc",
+    "commit": "29950dc9a755a7426529da7b3a8a74b36c3f8e7c",
+    "archive_url": "https://codeload.github.com/berkeley-abc/abc/tar.gz/29950dc9a755a7426529da7b3a8a74b36c3f8e7c",
+    "archive_sha256": "9189df18529b6e7424d99bc36d797cf69f5594ed0ad9809e2177902af64872a6",
+    "make_args": ["CC=gcc", "CXX=g++", "LD=g++", "AR=ar", "ABC_USE_NO_READLINE=1", "OPTFLAGS=-O2"],
+    "license": "https://github.com/berkeley-abc/abc/blob/29950dc9a755a7426529da7b3a8a74b36c3f8e7c/copyright.txt"
+  }
+}

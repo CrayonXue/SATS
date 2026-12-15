@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-10",
+  "status": "complete_verified",
+  "configuration": "config.json",
+  "public_artifacts": ["summary.csv", "streams.csv", "gate_frequencies.csv", "config.json", "verification.json"],
+  "timing": "Search and candidate acceptance verification are timed after worker initialization; final result auditing is outside the budget.",
+  "group_count": 66036,
+  "function_group_conditions": 600,
+  "production_array_tasks": 10,
+  "production_all_tasks_completed": true,
+  "production_exit_codes": [
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0",
+    "0:0"
+  ],
+  "production_max_elapsed_seconds": 584,
+  "audit_status": "COMPLETED",
+  "audit_exit_code": "0:0",
+  "audit_elapsed_seconds": 756,
+  "exact_circuit_audit_passed": true,
+  "raw_totals_match_all_stream_summaries": true,
+  "artifact_sha256": {
+    "summary.csv": "d5a1e1c0f16747e0c77d0b3a67006e955eb79427d569bfd9d60ab7ca5611389a",
+    "streams.csv": "6785e2e54f9af702ff60cf273d1ed83125826d20331615923eaaa185be7054b7",
+    "gate_frequencies.csv": "8a191e6521f7a8e5ad5328ab30e9a0df1a9aac77cbe5b7d054db66d881bc0bf9",
+    "verification.json": "cdb1966647ba128f2374a1facfe7e079154c7df2bf58ed0ec49b760fb1ff43cc",
+    "config.json": "40a5d08a77707ec50063882cb8a0ecdbaf73302cb5eeed88c3bcbf5b48effa54"
+  }
+}

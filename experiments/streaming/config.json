@@ -1,0 +1,63 @@
+{
+  "cpu_cores": 1,
+  "memory_mib": null,
+  "max_states": 512,
+  "candidate_budget": 64,
+  "beam_width": 24,
+  "heuristic_weight": 1.5,
+  "cache_size": 4096,
+  "methods": [
+    "sats_merge"
+  ],
+  "seconds_per_address": 0.1,
+  "inputs": {
+    "n": 50,
+    "length": 10000,
+    "seed": 20260927,
+    "functions": 100,
+    "group_sizes": [
+      16,
+      32,
+      64,
+      96,
+      128,
+      256
+    ]
+  },
+  "gate_distribution": {
+    "group_size": 64,
+    "controls": {
+      "transform_mcx": [
+        1,
+        2
+      ],
+      "cover_mcx": [
+        48,
+        49,
+        50
+      ]
+    },
+    "bins": {
+      "transform_mcx": [
+        0,
+        1,
+        60,
+        100,
+        1000,
+        1060,
+        1100,
+        1140
+      ],
+      "cover_mcx": [
+        0,
+        1,
+        6,
+        10,
+        18,
+        42,
+        50,
+        58
+      ]
+    }
+  }
+}

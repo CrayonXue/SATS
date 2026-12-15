@@ -1,0 +1,35 @@
+\subsection{Fifty-qubit streaming experiment}
+\label{sec:streaming-results}
+We finally simulate the full streaming setting of Sec.~\ref{sec:problem}, in which batches are formed online from labeled samples rather than drawn as random sets.
+
+We use 100 independent, uniformly random balanced Boolean functions $f$ on $n=50$ address qubits. 
+For each function we draw a stream of $L=10{,}000$ addresses uniformly with replacement. 
+The complete QOS algorithm need data with size $M=\mathcal O(2^{50}/\epsilon)$ which cannot be simulated, and is not needed to assess per-batch compilation, so we optimize this finite stream. 
+For each function and batch size, we compute the control-count reduction as one minus the ratio of the total optimized control count to the total initial control count, summed over all full and partial batches in the stream.
+We report the equally weighted mean of these stream-level reductions over the 100 functions.
+As samples arrive, positive addresses are collected into batches of at most $g$ distinct addresses as described in Sec.~\ref{sec:problem} and repeated occurrences are deferred to later batches. 
+A full batch is optimized immediately, and the remaining partial batches are optimized at the end of the stream. 
+
+\Needspace{6\baselineskip}
+We test $g\in\{16,32,64,96,128,256\}$ on the same labeled streams. 
+Each batch is optimized by SATS(Merge) using a search budget of $t(g)=0.1\,g$ seconds on one CPU core with a 2\,GiB address-space limit per solver process. 
+For a given stream, the number of batches is approximately inversely proportional to \(g\), so scaling the per-batch budget linearly with \(g\) keeps the total search budget nearly constant across all values of \(g\).
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/stream_equal_budget_reduction_vs_group_size.pdf}
+\caption{Fifty-qubit streaming experiment at equal total search budget.
+(a) Mean control-count reduction over 100 random balanced functions, optimized by SATS(Merge) with a budget of $0.1\,g$ seconds per batch, so that the total budget per stream is nearly the same for all $g$. All batch sizes use the same streams. 
+Error bars indicate one sample standard deviation across the 100 functions and are small at this scale.
+(b,c) Distribution of the number of gates of each type per batch for $g=64$ , for (b) the address transformation and (c) the cover. Each color is a range of gates per batch. An unoptimized full batch contains $2g=128$ $\mathrm{C}^{50}X$ gates.
+}
+\label{fig:streaming-reduction}
+\end{figure}
+
+
+Figure~\ref{fig:streaming-reduction}(a) shows the mean reduction. It is largest at $g=64$ with $32.84\%$. 
+Larger batches offer more addresses that can be aligned into cubes, but the search space grows and the search most likely does not converge within the budget. 
+Figures~\ref{fig:streaming-reduction}(b) and~(c) show the gate content of the batches for $g=64$. 
+The original circuit for each full batch contains $2g=128$ $\mathrm C^{50}X$ gates. 
+After optimization, only a few $\mathrm C^{50}X$ gates remain while more cheaper gates occurs. 
+It means cheap control gates are used to make $50$-literal terms collapse into smaller terms. 
+

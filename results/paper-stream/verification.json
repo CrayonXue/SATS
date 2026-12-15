@@ -1,0 +1,44 @@
+{
+  "complete": true,
+  "source": "current_algorithm",
+  "certificates": 66036,
+  "circuit_audit": true,
+  "streams": 600,
+  "aggregation": "total_cost_ratio",
+  "gate_distribution": {
+    "group_size": 64,
+    "controls": {
+      "transform_mcx": [
+        1,
+        2
+      ],
+      "cover_mcx": [
+        48,
+        49,
+        50
+      ]
+    },
+    "bins": {
+      "transform_mcx": [
+        0,
+        1,
+        60,
+        100,
+        1000,
+        1060,
+        1100,
+        1140
+      ],
+      "cover_mcx": [
+        0,
+        1,
+        6,
+        10,
+        18,
+        42,
+        50,
+        58
+      ]
+    }
+  }
+}
