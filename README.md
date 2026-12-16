@@ -1,8 +1,9 @@
 # SATS: Circuit optimization for quantum oracle sketching
 
 This repository contains the SATS algorithm and the experiment code for
-“Circuit Optimization for Quantum Oracle Sketching via Address Transformations
-and ESOP Synthesis.” SATS batches phase updates, searches over reversible
+[Circuit Optimization for Quantum Oracle Sketching via Address Transformations
+and ESOP Synthesis](https://arxiv.org/abs/2612.23962) (arXiv:2612.23962).
+SATS batches phase updates, searches over reversible
 address transformations, and synthesizes an ESOP cover for each batch.
 
 ## Repository layout
@@ -62,6 +63,22 @@ python -B -m experiments.streaming.plot results/paper-stream
 The figures are written to `doc/figures/`. The experiment settings are in
 `experiments/*/config.json`, and `results/README.md` describes the recorded
 budgets and verification status.
+
+## Citation
+
+If you use SATS, please cite the [arXiv preprint](https://arxiv.org/abs/2612.23962).
+
+```bibtex
+@misc{chen2026sats,
+  title         = {Circuit Optimization for Quantum Oracle Sketching via Address Transformations and {ESOP} Synthesis},
+  author        = {Chen, Xue and Wu, Yadong and Yao, Juan},
+  year          = {2026},
+  eprint        = {2612.23962},
+  archivePrefix = {arXiv},
+  primaryClass  = {quant-ph},
+  url           = {https://arxiv.org/abs/2612.23962}
+}
+```
 
 ## License
 
